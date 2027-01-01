@@ -166,7 +166,7 @@ export default function KidsModeAdmin() {
             }
             className='text-sm text-blue-600'
           >
-            恢复内置 247 部精选片单
+            恢复内置 {DEFAULT_KIDS_TITLES.length} 部精选片单
           </button>
         </div>
         {usingDefaultCatalog && (

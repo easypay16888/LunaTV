@@ -16,6 +16,7 @@ import {
   filterKidsBrowseTitles,
   filterKidsTitlesByCategory,
   filterKidsTitlesByMediaType,
+  KidsSortBy,
 } from '@/lib/kids-mode/filter';
 import { KidsCategory, KidsMediaType, KidsTitle } from '@/lib/kids-mode/types';
 
@@ -31,6 +32,7 @@ export default function KidsBrowse() {
   const [titles, setTitles] = useState<KidsTitle[]>([]);
   const [activeCategory, setActiveCategory] = useState('all');
   const [mediaType, setMediaType] = useState<MediaFilter>('all');
+  const [sortBy, setSortBy] = useState<KidsSortBy>('default');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [favoriteItems, setFavoriteItems] = useState<
@@ -73,8 +75,9 @@ export default function KidsBrowse() {
         categoryId: activeCategory,
         mediaType,
         query,
+        sortBy,
       }),
-    [titles, activeCategory, mediaType, query]
+    [titles, activeCategory, mediaType, query, sortBy]
   );
 
   const categoryCounts = useMemo(() => {
@@ -224,27 +227,50 @@ export default function KidsBrowse() {
               className='w-full rounded-full border border-gray-200 bg-white px-4 py-2 text-sm shadow-sm outline-none focus:border-green-500 dark:border-gray-700 dark:bg-gray-900'
             />
           </div>
-          <div className='mb-4 flex flex-wrap justify-center gap-2'>
-            {(
-              [
-                { id: 'all', name: '全部', count: allMediaCount },
-                { id: 'movie', name: '电影', count: movieCount },
-                { id: 'tv', name: '剧集与纪录片', count: tvCount },
-              ] as Array<{ id: MediaFilter; name: string; count: number }>
-            ).map((item) => (
-              <button
-                key={item.id}
-                onClick={() => setMediaType(item.id)}
-                className={`rounded-full px-3 py-1.5 text-sm ${
-                  mediaType === item.id
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200'
-                }`}
-              >
-                {item.name}
-                <span className='ml-1 text-xs opacity-80'>{item.count}</span>
-              </button>
-            ))}
+          <div className='mb-4 flex flex-col items-center gap-2 sm:flex-row sm:flex-wrap sm:justify-center'>
+            <div className='flex flex-wrap justify-center gap-2'>
+              {(
+                [
+                  { id: 'all', name: '全部', count: allMediaCount },
+                  { id: 'movie', name: '电影', count: movieCount },
+                  { id: 'tv', name: '剧集与纪录片', count: tvCount },
+                ] as Array<{ id: MediaFilter; name: string; count: number }>
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  onClick={() => setMediaType(item.id)}
+                  className={`rounded-full px-3 py-1.5 text-sm ${
+                    mediaType === item.id
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200'
+                  }`}
+                >
+                  {item.name}
+                  <span className='ml-1 text-xs opacity-80'>{item.count}</span>
+                </button>
+              ))}
+            </div>
+            <div className='flex flex-wrap justify-center gap-2'>
+              {(
+                [
+                  { id: 'default', name: '精选默认' },
+                  { id: 'year-desc', name: '按时间最新' },
+                  { id: 'year-asc', name: '按时间最早' },
+                ] as Array<{ id: KidsSortBy; name: string }>
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  onClick={() => setSortBy(item.id)}
+                  className={`rounded-full px-3 py-1.5 text-sm ${
+                    sortBy === item.id
+                      ? 'bg-sky-600 text-white'
+                      : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200'
+                  }`}
+                >
+                  {item.name}
+                </button>
+              ))}
+            </div>
           </div>
           <div className='mb-6 flex flex-wrap justify-center gap-2'>
             {[{ id: 'all', name: '全部' }, ...categories].map((category) => (
@@ -295,7 +321,12 @@ export default function KidsBrowse() {
                 })}
             {!loading && visibleTitles.length === 0 && (
               <div className='col-span-full py-8 text-center text-gray-500'>
-                没有找到匹配的影片
+                <p>没有找到匹配的影片</p>
+                {query.trim() ? (
+                  <p className='mt-2 text-xs'>
+                    可尝试更短的片名、切换分类，或改用「全部」类型后再搜索
+                  </p>
+                ) : null}
               </div>
             )}
           </div>

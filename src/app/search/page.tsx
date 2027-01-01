@@ -784,7 +784,12 @@ function SearchPageClient() {
                   </div>
                 ) : (
                   <div className='text-center text-gray-500 py-8 dark:text-gray-400'>
-                    未找到相关结果
+                    <p>未找到相关结果</p>
+                    {kidsMode ? (
+                      <p className='mt-2 text-xs'>
+                        儿童模式下仅展示已审核的适合内容，可到儿童片单浏览全部精选影片
+                      </p>
+                    ) : null}
                   </div>
                 )
               ) : (
