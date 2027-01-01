@@ -3,6 +3,7 @@
 'use client';
 
 import {
+  Baby,
   Check,
   ChevronDown,
   ExternalLink,
@@ -276,6 +277,11 @@ export const UserMenu: React.FC = () => {
     router.push('/admin');
   };
 
+  const handleKidsModeSettings = () => {
+    setIsOpen(false);
+    router.push('/admin?tab=kids');
+  };
+
   const handleChangePassword = () => {
     setIsOpen(false);
     setIsChangePasswordOpen(true);
@@ -540,6 +546,16 @@ export const UserMenu: React.FC = () => {
             >
               <Shield className='w-4 h-4 text-gray-500 dark:text-gray-400' />
               <span className='font-medium'>管理面板</span>
+            </button>
+          )}
+
+          {showAdminPanel && (
+            <button
+              onClick={handleKidsModeSettings}
+              className='w-full px-3 py-2 text-left flex items-center gap-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-sm'
+            >
+              <Baby className='w-4 h-4 text-gray-500 dark:text-gray-400' />
+              <span className='font-medium'>儿童模式与 PIN 设置</span>
             </button>
           )}
 

@@ -23,9 +23,11 @@ async function fillMissingPoster(title: KidsTitle): Promise<KidsTitle> {
   if (title.poster) {
     return title;
   }
+  const primaryKind = title.mediaType === 'tv' ? 'tv' : 'movie';
+  const fallbackKind = primaryKind === 'tv' ? 'movie' : 'tv';
   try {
     const data = await fetchDoubanData<DoubanSubjectResponse>(
-      `https://m.douban.com/rexxar/api/v2/movie/${title.doubanId}`
+      `https://m.douban.com/rexxar/api/v2/${primaryKind}/${title.doubanId}`
     );
     return {
       ...title,
@@ -38,7 +40,7 @@ async function fillMissingPoster(title: KidsTitle): Promise<KidsTitle> {
   } catch {
     try {
       const data = await fetchDoubanData<DoubanSubjectResponse>(
-        `https://m.douban.com/rexxar/api/v2/tv/${title.doubanId}`
+        `https://m.douban.com/rexxar/api/v2/${fallbackKind}/${title.doubanId}`
       );
       return {
         ...title,

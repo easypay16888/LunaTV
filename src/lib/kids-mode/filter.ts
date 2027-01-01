@@ -1,6 +1,6 @@
 import { yellowWords } from '@/lib/yellow';
 
-import { KidsFilterMode, KidsTitle } from './types';
+import { KidsFilterMode, KidsMediaType, KidsTitle } from './types';
 
 export const KIDS_BLOCKLIST = [
   '恐怖',
@@ -236,6 +236,41 @@ export function filterKidsTitlesByCategory(
     return titles;
   }
   return titles.filter((item) => item.category === categoryId);
+}
+
+export function filterKidsTitlesByMediaType(
+  titles: KidsTitle[],
+  mediaType: 'all' | KidsMediaType
+): KidsTitle[] {
+  if (!mediaType || mediaType === 'all') {
+    return titles;
+  }
+  return titles.filter((item) => {
+    // 旧片单可能没有 mediaType，浏览时仍归入「全部」，并在电影/剧集筛选中保留，避免条目消失
+    if (!item.mediaType) {
+      return true;
+    }
+    return item.mediaType === mediaType;
+  });
+}
+
+export function filterKidsBrowseTitles(
+  titles: KidsTitle[],
+  options: {
+    categoryId?: string;
+    mediaType?: 'all' | KidsMediaType;
+    query?: string;
+  }
+): KidsTitle[] {
+  const byCategory = filterKidsTitlesByCategory(
+    titles,
+    options.categoryId || 'all'
+  );
+  const byMediaType = filterKidsTitlesByMediaType(
+    byCategory,
+    options.mediaType || 'all'
+  );
+  return searchKidsTitles(byMediaType, options.query || '');
 }
 
 export function isFourDigitPin(pin: string): boolean {

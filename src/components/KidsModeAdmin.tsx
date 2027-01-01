@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { DEFAULT_KIDS_TITLES } from '@/lib/kids-mode/catalog';
+import { normalizeKidsText, searchKidsTitles } from '@/lib/kids-mode/filter';
 import { KidsCategory, KidsFilterMode, KidsTitle } from '@/lib/kids-mode/types';
 
 export default function KidsModeAdmin() {
@@ -12,6 +13,7 @@ export default function KidsModeAdmin() {
   const [categories, setCategories] = useState<KidsCategory[]>([]);
   const [titles, setTitles] = useState<KidsTitle[]>([]);
   const [usingDefaultCatalog, setUsingDefaultCatalog] = useState(true);
+  const [titleQuery, setTitleQuery] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [draft, setDraft] = useState<KidsTitle>({
@@ -41,6 +43,26 @@ export default function KidsModeAdmin() {
     load();
   }, []);
 
+  const visibleTitles = useMemo(() => {
+    const indexed = titles.map((item, index) => ({ item, index }));
+    const query = titleQuery.trim();
+    if (!query) {
+      return indexed;
+    }
+    const matched = new Set(
+      searchKidsTitles(titles, query).map(
+        (item) => `${item.doubanId}:${item.title}`
+      )
+    );
+    const normalizedQuery = normalizeKidsText(query);
+    return indexed.filter(({ item }) => {
+      if (matched.has(`${item.doubanId}:${item.title}`)) {
+        return true;
+      }
+      return normalizeKidsText(item.doubanId).includes(normalizedQuery);
+    });
+  }, [titles, titleQuery]);
+
   const save = async (payload: Record<string, unknown>) => {
     setError('');
     setMessage('');
@@ -62,6 +84,17 @@ export default function KidsModeAdmin() {
     <div className='space-y-6'>
       {error && <p className='text-sm text-red-500'>{error}</p>}
       {message && <p className='text-sm text-green-600'>{message}</p>}
+
+      <div
+        className={`rounded-lg border px-4 py-3 text-sm ${
+          pinSet
+            ? 'border-green-200 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-900/20 dark:text-green-200'
+            : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200'
+        }`}
+      >
+        家长 PIN 当前状态：<strong>{pinSet ? '已设置' : '未设置'}</strong>
+        {!pinSet && '。建议设置 4 位数字 PIN，避免小朋友自行退出儿童模式。'}
+      </div>
 
       <section className='rounded-lg border border-gray-200 p-4 dark:border-gray-700'>
         <h3 className='mb-3 font-semibold'>家长 PIN</h3>
@@ -133,7 +166,7 @@ export default function KidsModeAdmin() {
             }
             className='text-sm text-blue-600'
           >
-            恢复内置 25 部片单
+            恢复内置 247 部精选片单
           </button>
         </div>
         {usingDefaultCatalog && (
@@ -193,7 +226,15 @@ export default function KidsModeAdmin() {
       </section>
 
       <section className='rounded-lg border border-gray-200 p-4 dark:border-gray-700'>
-        <h3 className='mb-3 font-semibold'>儿童片目</h3>
+        <div className='mb-3 flex flex-wrap items-center justify-between gap-2'>
+          <h3 className='font-semibold'>儿童片目（{titles.length}）</h3>
+          <input
+            value={titleQuery}
+            onChange={(event) => setTitleQuery(event.target.value)}
+            placeholder='搜索片名、简介或豆瓣 ID'
+            className='w-full rounded-lg border px-3 py-2 text-sm sm:w-64 dark:border-gray-600 dark:bg-gray-800'
+          />
+        </div>
         <div className='mb-4 grid gap-2 sm:grid-cols-2'>
           <input
             value={draft.title}
@@ -224,6 +265,25 @@ export default function KidsModeAdmin() {
                 {category.name}
               </option>
             ))}
+          </select>
+          <select
+            value={draft.mediaType || ''}
+            onChange={(event) =>
+              setDraft((prev) => ({
+                ...prev,
+                mediaType:
+                  event.target.value === 'tv'
+                    ? 'tv'
+                    : event.target.value === 'movie'
+                    ? 'movie'
+                    : undefined,
+              }))
+            }
+            className='rounded-lg border px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800'
+          >
+            <option value=''>类型（可选）</option>
+            <option value='movie'>电影</option>
+            <option value='tv'>剧集与纪录片</option>
           </select>
           <input
             value={draft.year || ''}
@@ -258,8 +318,8 @@ export default function KidsModeAdmin() {
         >
           添加到片单
         </button>
-        <div className='space-y-2'>
-          {titles.map((item, index) => (
+        <div className='max-h-[32rem] space-y-2 overflow-y-auto pr-1'>
+          {visibleTitles.map(({ item, index }) => (
             <div
               key={`${item.doubanId}-${index}`}
               className='flex flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-gray-800'
@@ -271,7 +331,13 @@ export default function KidsModeAdmin() {
                 <div className='text-xs text-gray-500'>
                   {categories.find((category) => category.id === item.category)
                     ?.name || item.category}{' '}
-                  · {item.note}
+                  ·{' '}
+                  {item.mediaType === 'tv'
+                    ? '剧集与纪录片'
+                    : item.mediaType === 'movie'
+                    ? '电影'
+                    : '未标注类型'}
+                  {item.note ? ` · ${item.note}` : ''}
                 </div>
               </div>
               <button
@@ -284,6 +350,11 @@ export default function KidsModeAdmin() {
               </button>
             </div>
           ))}
+          {visibleTitles.length === 0 && (
+            <p className='py-4 text-center text-sm text-gray-500'>
+              没有找到匹配的片目
+            </p>
+          )}
         </div>
       </section>
     </div>

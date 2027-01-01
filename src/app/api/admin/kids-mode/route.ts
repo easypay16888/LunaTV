@@ -8,6 +8,7 @@ import { db } from '@/lib/db';
 import {
   DEFAULT_KIDS_CATEGORIES,
   getDefaultKidsModeConfig,
+  isKidsMediaType,
 } from '@/lib/kids-mode/catalog';
 import { isFourDigitPin } from '@/lib/kids-mode/filter';
 import {
@@ -72,15 +73,21 @@ function normalizeTitles(input: unknown): KidsTitle[] | undefined {
     return undefined;
   }
   return input
-    .map((item) => ({
-      doubanId: String(item?.doubanId || '').trim(),
-      title: String(item?.title || '').trim(),
-      category: String(item?.category || '').trim(),
-      note: item?.note ? String(item.note) : '',
-      year: item?.year ? String(item.year) : '',
-      poster: item?.poster ? String(item.poster) : '',
-      rate: item?.rate ? String(item.rate) : '',
-    }))
+    .map((item) => {
+      const title: KidsTitle = {
+        doubanId: String(item?.doubanId || '').trim(),
+        title: String(item?.title || '').trim(),
+        category: String(item?.category || '').trim(),
+        note: item?.note ? String(item.note) : '',
+        year: item?.year ? String(item.year) : '',
+        poster: item?.poster ? String(item.poster) : '',
+        rate: item?.rate ? String(item.rate) : '',
+      };
+      if (isKidsMediaType(item?.mediaType)) {
+        title.mediaType = item.mediaType;
+      }
+      return title;
+    })
     .filter((item) => item.doubanId && item.title && item.category);
 }
 
