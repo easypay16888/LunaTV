@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthInfoFromCookie } from '@/lib/auth';
 import { getAvailableApiSites, getConfig } from '@/lib/config';
 import { searchFromApi } from '@/lib/downstream';
+import { filterSearchResultsForKidsMode } from '@/lib/kids-mode/server';
 import { yellowWords } from '@/lib/yellow';
 
 export const runtime = 'nodejs';
@@ -95,6 +96,11 @@ export async function GET(request: NextRequest) {
               return !yellowWords.some((word: string) => typeName.includes(word));
             });
           }
+          filteredResults = await filterSearchResultsForKidsMode(
+            request,
+            filteredResults,
+            authInfo.username
+          );
 
           // 发送该源的搜索结果
           completedSources++;

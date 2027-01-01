@@ -9,15 +9,26 @@ import {
   getAllPlayRecords,
   subscribeToDataUpdates,
 } from '@/lib/db.client';
+import { titlesLooselyMatch } from '@/lib/kids-mode/filter';
+import { KidsTitle } from '@/lib/kids-mode/types';
 
 import ScrollableRow from '@/components/ScrollableRow';
 import VideoCard from '@/components/VideoCard';
 
 interface ContinueWatchingProps {
   className?: string;
+  kidsOnly?: boolean;
+  titles?: KidsTitle[];
 }
 
-export default function ContinueWatching({ className }: ContinueWatchingProps) {
+const EMPTY_TITLES: KidsTitle[] = [];
+
+export default function ContinueWatching({
+  className,
+  kidsOnly = false,
+  titles = EMPTY_TITLES,
+}: ContinueWatchingProps) {
+  const titlesKey = titles.map((item) => item.doubanId || item.title).join('|');
   const [playRecords, setPlayRecords] = useState<
     (PlayRecord & { key: string })[]
   >([]);
@@ -26,10 +37,21 @@ export default function ContinueWatching({ className }: ContinueWatchingProps) {
   // 处理播放记录数据更新的函数
   const updatePlayRecords = (allRecords: Record<string, PlayRecord>) => {
     // 将记录转换为数组并根据 save_time 由近到远排序
-    const recordsArray = Object.entries(allRecords).map(([key, record]) => ({
-      ...record,
-      key,
-    }));
+    const recordsArray = Object.entries(allRecords)
+      .map(([key, record]) => ({
+        ...record,
+        key,
+      }))
+      .filter((record) => {
+        if (!kidsOnly) {
+          return true;
+        }
+        return titles.some(
+          (item) =>
+            titlesLooselyMatch(item.title, record.title) ||
+            titlesLooselyMatch(item.title, record.search_title)
+        );
+      });
 
     // 按 save_time 降序排序（最新的在前面）
     const sortedRecords = recordsArray.sort(
@@ -66,7 +88,8 @@ export default function ContinueWatching({ className }: ContinueWatchingProps) {
     );
 
     return unsubscribe;
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kidsOnly, titlesKey]);
 
   // 如果没有播放记录，则不渲染组件
   if (!loading && playRecords.length === 0) {

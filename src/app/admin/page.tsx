@@ -24,6 +24,7 @@ import { CSS } from '@dnd-kit/utilities';
 import {
   AlertCircle,
   AlertTriangle,
+  Baby,
   Check,
   CheckCircle,
   ChevronDown,
@@ -45,6 +46,7 @@ import { AdminConfig, AdminConfigResult } from '@/lib/admin.types';
 import { getAuthInfoFromBrowserCookie } from '@/lib/auth';
 
 import DataMigration from '@/components/DataMigration';
+import KidsModeAdmin from '@/components/KidsModeAdmin';
 import PageLayout from '@/components/PageLayout';
 
 // 统一按钮样式系统
@@ -4540,6 +4542,7 @@ function AdminPageClient() {
     liveSource: false,
     siteConfig: false,
     categoryConfig: false,
+    kidsMode: false,
     configFile: false,
     dataMigration: false,
   });
@@ -4670,6 +4673,20 @@ function AdminPageClient() {
               <ConfigFileComponent config={config} refreshConfig={fetchConfig} />
             </CollapsibleTab>
           )}
+
+          <CollapsibleTab
+            title='儿童模式管理'
+            icon={
+              <Baby
+                size={20}
+                className='text-gray-600 dark:text-gray-400'
+              />
+            }
+            isExpanded={expandedTabs.kidsMode}
+            onToggle={() => toggleTab('kidsMode')}
+          >
+            <KidsModeAdmin />
+          </CollapsibleTab>
 
           {/* 站点配置标签 */}
           <CollapsibleTab

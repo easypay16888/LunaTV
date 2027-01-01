@@ -12,8 +12,12 @@ import {
   getSearchHistory,
   subscribeToDataUpdates,
 } from '@/lib/db.client';
+import { fetchKidsCatalog } from '@/lib/kids-mode/client';
+import { filterKidsSearchResults } from '@/lib/kids-mode/filter';
+import { KidsFilterMode, KidsTitle } from '@/lib/kids-mode/types';
 import { SearchResult } from '@/lib/types';
 
+import { useKidsMode } from '@/components/KidsModeProvider';
 import PageLayout from '@/components/PageLayout';
 import SearchResultFilter, { SearchFilterCategory } from '@/components/SearchResultFilter';
 import SearchSuggestions from '@/components/SearchSuggestions';
@@ -21,6 +25,9 @@ import VideoCard, { VideoCardHandle } from '@/components/VideoCard';
 import VirtualGrid from '@/components/VirtualGrid';
 
 function SearchPageClient() {
+  const { enabled: kidsMode } = useKidsMode();
+  const [kidsTitles, setKidsTitles] = useState<KidsTitle[]>([]);
+  const [kidsFilterMode, setKidsFilterMode] = useState<KidsFilterMode>('strict');
   // 搜索历史
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
   // 返回顶部按钮显示状态
@@ -155,12 +162,27 @@ function SearchPageClient() {
     return order === 'asc' ? aNum - bNum : bNum - aNum;
   };
 
+  useEffect(() => {
+    if (!kidsMode) {
+      return;
+    }
+    fetchKidsCatalog()
+      .then((catalog) => {
+        setKidsTitles(catalog.titles);
+        setKidsFilterMode(catalog.filterMode);
+      })
+      .catch(() => undefined);
+  }, [kidsMode]);
+
   // 聚合后的结果（按标题和年份分组）
   const aggregatedResults = useMemo(() => {
     const map = new Map<string, SearchResult[]>();
     const keyOrder: string[] = []; // 记录键出现的顺序
 
-    searchResults.forEach((item) => {
+    const visibleResults = kidsMode
+      ? filterKidsSearchResults(searchResults, kidsTitles, kidsFilterMode)
+      : searchResults;
+    visibleResults.forEach((item) => {
       // 使用 title + year + type 作为键，year 必然存在，但依然兜底 'unknown'
       const key = `${item.title.replaceAll(' ', '')}-${item.year || 'unknown'
         }-${item.episodes.length === 1 ? 'movie' : 'tv'}`;
@@ -177,7 +199,7 @@ function SearchPageClient() {
 
     // 按出现顺序返回聚合结果
     return keyOrder.map(key => [key, map.get(key)!] as [string, SearchResult[]]);
-  }, [searchResults]);
+  }, [searchResults, kidsMode, kidsTitles, kidsFilterMode]);
 
   // 当聚合结果变化时，如果某个聚合已存在，则调用其卡片 ref 的 set 方法增量更新
   useEffect(() => {
@@ -214,7 +236,10 @@ function SearchPageClient() {
     const titlesSet = new Set<string>();
     const yearsSet = new Set<string>();
 
-    searchResults.forEach((item) => {
+    const visibleResults = kidsMode
+      ? filterKidsSearchResults(searchResults, kidsTitles, kidsFilterMode)
+      : searchResults;
+    visibleResults.forEach((item) => {
       if (item.source && item.source_name) {
         sourcesSet.set(item.source, item.source_name);
       }
@@ -259,12 +284,15 @@ function SearchPageClient() {
     ];
 
     return { categoriesAll, categoriesAgg };
-  }, [searchResults]);
+  }, [searchResults, kidsMode, kidsTitles, kidsFilterMode]);
 
   // 非聚合：应用筛选与排序
   const filteredAllResults = useMemo(() => {
     const { source, title, year, yearOrder } = filterAll;
-    const filtered = searchResults.filter((item) => {
+    const sourceResults = kidsMode
+      ? filterKidsSearchResults(searchResults, kidsTitles, kidsFilterMode)
+      : searchResults;
+    const filtered = sourceResults.filter((item) => {
       if (source !== 'all' && item.source !== source) return false;
       if (title !== 'all' && item.title !== title) return false;
       if (year !== 'all' && item.year !== year) return false;
@@ -293,7 +321,7 @@ function SearchPageClient() {
         a.title.localeCompare(b.title) :
         b.title.localeCompare(a.title);
     });
-  }, [searchResults, filterAll, searchQuery]);
+  }, [searchResults, filterAll, searchQuery, kidsMode, kidsTitles, kidsFilterMode]);
 
   // 聚合：应用筛选与排序
   const filteredAggResults = useMemo(() => {

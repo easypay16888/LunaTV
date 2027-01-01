@@ -1,4 +1,7 @@
+'use client';
+
 import { BackButton } from './BackButton';
+import KidsModeToggle from './KidsModeToggle';
 import MobileBottomNav from './MobileBottomNav';
 import MobileHeader from './MobileHeader';
 import Sidebar from './Sidebar';
@@ -34,6 +37,7 @@ const PageLayout = ({ children, activePath = '/' }: PageLayoutProps) => {
 
           {/* 桌面端顶部按钮 */}
           <div className='absolute top-2 right-4 z-20 hidden md:flex items-center gap-2'>
+            <KidsModeToggle />
             <ThemeToggle />
             <UserMenu />
           </div>

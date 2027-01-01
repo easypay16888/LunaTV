@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AdminConfigResult } from '@/lib/admin.types';
 import { getAuthInfoFromCookie } from '@/lib/auth';
 import { getConfig } from '@/lib/config';
+import { sanitizeAdminConfigForClient } from '@/lib/kids-mode/server';
 
 export const runtime = 'nodejs';
 
@@ -29,7 +30,7 @@ export async function GET(request: NextRequest) {
     const config = await getConfig();
     const result: AdminConfigResult = {
       Role: 'owner',
-      Config: config,
+      Config: sanitizeAdminConfigForClient(config),
     };
     if (username === process.env.USERNAME) {
       result.Role = 'owner';

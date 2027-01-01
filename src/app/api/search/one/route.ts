@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthInfoFromCookie } from '@/lib/auth';
 import { getAvailableApiSites, getCacheTime, getConfig } from '@/lib/config';
 import { searchFromApi } from '@/lib/downstream';
+import { filterSearchResultsForKidsMode } from '@/lib/kids-mode/server';
 import { yellowWords } from '@/lib/yellow';
 
 export const runtime = 'nodejs';
@@ -57,6 +58,11 @@ export async function GET(request: NextRequest) {
         return !yellowWords.some((word: string) => typeName.includes(word));
       });
     }
+    result = await filterSearchResultsForKidsMode(
+      request,
+      result,
+      authInfo.username
+    );
     const cacheTime = await getCacheTime();
 
     if (result.length === 0) {

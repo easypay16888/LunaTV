@@ -1,3 +1,5 @@
+import { KidsModeConfig } from './kids-mode/types';
+
 export interface AdminConfig {
   ConfigSubscribtion: {
     URL: string;
@@ -5,6 +7,7 @@ export interface AdminConfig {
     LastCheck: string;
   };
   ConfigFile: string;
+  KidsModeConfig?: KidsModeConfig;
   SiteConfig: {
     SiteName: string;
     Announcement: string;
