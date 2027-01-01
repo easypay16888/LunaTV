@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { getCacheTime } from '@/lib/config';
 import { fetchDoubanData } from '@/lib/douban';
+import { maybeKidsDoubanResult } from '@/lib/kids-mode/douban';
 import { DoubanItem, DoubanResult } from '@/lib/types';
 
 interface DoubanCategoryApiResponse {
@@ -23,6 +24,13 @@ interface DoubanCategoryApiResponse {
 export const runtime = 'nodejs';
 
 export async function GET(request: Request) {
+  const kidsResult = await maybeKidsDoubanResult(request);
+  if (kidsResult) {
+    return NextResponse.json(kidsResult, {
+      headers: { 'Cache-Control': 'no-store' },
+    });
+  }
+
   const { searchParams } = new URL(request.url);
 
   // 获取参数

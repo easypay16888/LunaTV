@@ -5,6 +5,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthInfoFromCookie } from '@/lib/auth';
 import { getAvailableApiSites, getCacheTime, getConfig } from '@/lib/config';
 import { searchFromApi } from '@/lib/downstream';
+import {
+  filterSearchResultsForKidsMode,
+  isKidsModeActive,
+} from '@/lib/kids-mode/server';
 import { yellowWords } from '@/lib/yellow';
 
 export const runtime = 'nodejs';
@@ -61,7 +65,21 @@ export async function GET(request: NextRequest) {
         return !yellowWords.some((word: string) => typeName.includes(word));
       });
     }
+    flattenedResults = await filterSearchResultsForKidsMode(
+      request,
+      flattenedResults,
+      authInfo.username
+    );
+    const kidsMode = await isKidsModeActive(request, authInfo.username);
     const cacheTime = await getCacheTime();
+    const cacheHeaders: Record<string, string> = kidsMode
+      ? { 'Cache-Control': 'no-store' }
+      : {
+          'Cache-Control': `public, max-age=${cacheTime}, s-maxage=${cacheTime}`,
+          'CDN-Cache-Control': `public, s-maxage=${cacheTime}`,
+          'Vercel-CDN-Cache-Control': `public, s-maxage=${cacheTime}`,
+          'Netlify-Vary': 'query',
+        };
 
     if (flattenedResults.length === 0) {
       // no cache if empty
@@ -71,12 +89,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       { results: flattenedResults },
       {
-        headers: {
-          'Cache-Control': `public, max-age=${cacheTime}, s-maxage=${cacheTime}`,
-          'CDN-Cache-Control': `public, s-maxage=${cacheTime}`,
-          'Vercel-CDN-Cache-Control': `public, s-maxage=${cacheTime}`,
-          'Netlify-Vary': 'query',
-        },
+        headers: cacheHeaders,
       }
     );
   } catch (error) {

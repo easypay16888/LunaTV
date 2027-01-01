@@ -17,12 +17,15 @@ import { DoubanItem, DoubanResult } from '@/lib/types';
 import DoubanCardSkeleton from '@/components/DoubanCardSkeleton';
 import DoubanCustomSelector from '@/components/DoubanCustomSelector';
 import DoubanSelector from '@/components/DoubanSelector';
+import KidsBrowse from '@/components/KidsBrowse';
+import { useKidsMode } from '@/components/KidsModeProvider';
 import PageLayout from '@/components/PageLayout';
 import VideoCard from '@/components/VideoCard';
 import VirtualGrid from '@/components/VirtualGrid';
 
 function DoubanPageClient() {
   const searchParams = useSearchParams();
+  const { enabled: kidsMode, ready: kidsModeReady } = useKidsMode();
   const [doubanData, setDoubanData] = useState<DoubanItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
@@ -710,6 +713,14 @@ function DoubanPageClient() {
     const activePath = `/douban${queryString ? `?${queryString}` : ''}`;
     return activePath;
   };
+
+  if (kidsModeReady && kidsMode) {
+    return (
+      <PageLayout activePath='/kids'>
+        <KidsBrowse />
+      </PageLayout>
+    );
+  }
 
   return (
     <PageLayout activePath={getActivePath()}>

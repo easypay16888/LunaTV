@@ -261,6 +261,20 @@ export class DbManager {
     return {};
   }
 
+  // ---------- 儿童模式 ----------
+  async getKidsModeEnabled(userName: string): Promise<boolean> {
+    if (typeof (this.storage as any).getKidsModeEnabled === 'function') {
+      return (this.storage as any).getKidsModeEnabled(userName);
+    }
+    return false;
+  }
+
+  async setKidsModeEnabled(userName: string, enabled: boolean): Promise<void> {
+    if (typeof (this.storage as any).setKidsModeEnabled === 'function') {
+      await (this.storage as any).setKidsModeEnabled(userName, enabled);
+    }
+  }
+
   // ---------- 数据清理 ----------
   async clearAllData(): Promise<void> {
     if (typeof (this.storage as any).clearAllData === 'function') {

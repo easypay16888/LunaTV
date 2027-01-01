@@ -21,6 +21,7 @@ import { getAuthInfoFromBrowserCookie } from '@/lib/auth';
 import { CURRENT_VERSION } from '@/lib/version';
 import { checkForUpdates, UpdateStatus } from '@/lib/version_check';
 
+import { useKidsMode } from './KidsModeProvider';
 import { VersionPanel } from './VersionPanel';
 
 interface AuthInfo {
@@ -30,6 +31,7 @@ interface AuthInfo {
 
 export const UserMenu: React.FC = () => {
   const router = useRouter();
+  const { enabled: kidsMode } = useKidsMode();
   const [isOpen, setIsOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
@@ -458,7 +460,7 @@ export const UserMenu: React.FC = () => {
 
   // 检查是否显示管理面板按钮
   const showAdminPanel =
-    authInfo?.role === 'owner' || authInfo?.role === 'admin';
+    !kidsMode && (authInfo?.role === 'owner' || authInfo?.role === 'admin');
 
   // 检查是否显示修改密码按钮
   const showChangePassword =

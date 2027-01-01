@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { getAuthInfoFromCookie } from '@/lib/auth';
+import { isKidsModeRequest } from '@/lib/kids-mode/cookie';
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -32,7 +33,7 @@ export async function middleware(request: NextRequest) {
     if (!authInfo.password || authInfo.password !== process.env.PASSWORD) {
       return handleAuthFailure(request, pathname);
     }
-    return NextResponse.next();
+    return applyKidsModeGuards(request, pathname, authInfo.username);
   }
 
   // 其他模式：只验证签名
@@ -51,7 +52,7 @@ export async function middleware(request: NextRequest) {
 
     // 签名验证通过即可
     if (isValidSignature) {
-      return NextResponse.next();
+      return applyKidsModeGuards(request, pathname, authInfo.username);
     }
   }
 
@@ -95,6 +96,31 @@ async function verifySignature(
     console.error('签名验证失败:', error);
     return false;
   }
+}
+
+async function applyKidsModeGuards(
+  request: NextRequest,
+  pathname: string,
+  username?: string
+): Promise<NextResponse> {
+  const kidsMode = await isKidsModeRequest(request, username);
+  if (!kidsMode) {
+    return NextResponse.next();
+  }
+
+  const blockedPages = ['/admin', '/live', '/douban'];
+  if (blockedPages.some((path) => pathname === path || pathname.startsWith(`${path}/`))) {
+    if (pathname.startsWith('/api')) {
+      return NextResponse.next();
+    }
+    return NextResponse.redirect(new URL('/kids', request.url));
+  }
+
+  if (pathname.startsWith('/api/admin')) {
+    return new NextResponse('Kids Mode Forbidden', { status: 403 });
+  }
+
+  return NextResponse.next();
 }
 
 // 处理认证失败的情况

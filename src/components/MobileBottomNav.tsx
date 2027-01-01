@@ -2,10 +2,12 @@
 
 'use client';
 
-import { Cat, Clover, Film, Home, Radio, Star, Tv } from 'lucide-react';
+import { Baby, Cat, Clover, Film, Heart, Home, Radio, Search, Star, Tv } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+
+import { useKidsMode } from './KidsModeProvider';
 
 interface MobileBottomNavProps {
   /**
@@ -16,6 +18,7 @@ interface MobileBottomNavProps {
 
 const MobileBottomNav = ({ activePath }: MobileBottomNavProps) => {
   const pathname = usePathname();
+  const { enabled: kidsMode } = useKidsMode();
 
   // 当前激活路径：优先使用传入的 activePath，否则回退到浏览器地址
   const currentActive = activePath ?? pathname;
@@ -63,6 +66,14 @@ const MobileBottomNav = ({ activePath }: MobileBottomNavProps) => {
     }
   }, []);
 
+  const kidsNavItems = [
+    { icon: Home, label: '首页', href: '/kids' },
+    { icon: Baby, label: '片单', href: '/kids' },
+    { icon: Search, label: '搜索', href: '/search' },
+    { icon: Heart, label: '收藏', href: '/kids' },
+  ];
+  const visibleItems = kidsMode ? kidsNavItems : navItems;
+
   const isActive = (href: string) => {
     const typeMatch = href.match(/type=([^&]+)/)?.[1];
 
@@ -88,7 +99,7 @@ const MobileBottomNav = ({ activePath }: MobileBottomNavProps) => {
       }}
     >
       <ul className='flex items-center overflow-x-auto scrollbar-hide'>
-        {navItems.map((item) => {
+        {visibleItems.map((item) => {
           const active = isActive(item.href);
           return (
             <li

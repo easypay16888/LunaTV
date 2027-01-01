@@ -1,0 +1,215 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+
+import {
+  clearAllFavorites,
+  getAllFavorites,
+  getAllPlayRecords,
+  subscribeToDataUpdates,
+} from '@/lib/db.client';
+import {
+  fetchKidsCatalog,
+  kidsTitleToDoubanItem,
+} from '@/lib/kids-mode/client';
+import { filterKidsTitlesByCategory } from '@/lib/kids-mode/filter';
+import { KidsCategory, KidsTitle } from '@/lib/kids-mode/types';
+
+import CapsuleSwitch from '@/components/CapsuleSwitch';
+import ContinueWatching from '@/components/ContinueWatching';
+import VideoCard from '@/components/VideoCard';
+
+export default function KidsBrowse() {
+  const [activeTab, setActiveTab] = useState<'home' | 'favorites'>('home');
+  const [categories, setCategories] = useState<KidsCategory[]>([]);
+  const [titles, setTitles] = useState<KidsTitle[]>([]);
+  const [activeCategory, setActiveCategory] = useState('all');
+  const [loading, setLoading] = useState(true);
+  const [favoriteItems, setFavoriteItems] = useState<
+    Array<{
+      id: string;
+      source: string;
+      title: string;
+      poster: string;
+      episodes: number;
+      source_name: string;
+      year?: string;
+      currentEpisode?: number;
+      search_title?: string;
+    }>
+  >([]);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const catalog = await fetchKidsCatalog();
+        setCategories(catalog.categories);
+        setTitles(catalog.titles);
+      } catch {
+        setTitles([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, []);
+
+  const visibleTitles = useMemo(
+    () => filterKidsTitlesByCategory(titles, activeCategory),
+    [titles, activeCategory]
+  );
+
+  const allowedTitleSet = useMemo(
+    () => new Set(titles.map((item) => item.title.replace(/\s+/g, ''))),
+    [titles]
+  );
+
+  useEffect(() => {
+    if (activeTab !== 'favorites') {
+      return;
+    }
+    const loadFavorites = async () => {
+      const allFavorites = await getAllFavorites();
+      const allPlayRecords = await getAllPlayRecords();
+      const sorted = Object.entries(allFavorites)
+        .sort(([, a], [, b]) => b.save_time - a.save_time)
+        .map(([key, fav]) => {
+          const plusIndex = key.indexOf('+');
+          return {
+            id: key.slice(plusIndex + 1),
+            source: key.slice(0, plusIndex),
+            title: fav.title,
+            year: fav.year,
+            poster: fav.cover,
+            episodes: fav.total_episodes,
+            source_name: fav.source_name,
+            currentEpisode: allPlayRecords[key]?.index,
+            search_title: fav.search_title,
+          };
+        })
+        .filter((item) =>
+          allowedTitleSet.has(
+            (item.search_title || item.title).replace(/\s+/g, '')
+          )
+        );
+      setFavoriteItems(sorted);
+    };
+    loadFavorites();
+    return subscribeToDataUpdates('favoritesUpdated', () => {
+      loadFavorites();
+    });
+  }, [activeTab, allowedTitleSet]);
+
+  return (
+    <div className='px-2 sm:px-10 py-4 sm:py-8 overflow-visible'>
+      <div className='mb-6 text-center'>
+        <h1 className='text-2xl font-bold text-green-700 dark:text-green-400'>
+          儿童模式
+        </h1>
+        <p className='mt-1 text-sm text-gray-500 dark:text-gray-400'>
+          精选适合小朋友观看的影片和纪录片
+        </p>
+      </div>
+
+      <div className='mb-6 flex justify-center'>
+        <CapsuleSwitch
+          options={[
+            { label: '精选', value: 'home' },
+            { label: '收藏', value: 'favorites' },
+          ]}
+          active={activeTab}
+          onChange={(value) => setActiveTab(value as 'home' | 'favorites')}
+        />
+      </div>
+
+      {activeTab === 'favorites' ? (
+        <section>
+          <div className='mb-4 flex items-center justify-between'>
+            <h2 className='text-xl font-bold'>儿童收藏</h2>
+            {favoriteItems.length > 0 && (
+              <button
+                className='text-sm text-gray-500'
+                onClick={async () => {
+                  await clearAllFavorites();
+                  setFavoriteItems([]);
+                }}
+              >
+                清空
+              </button>
+            )}
+          </div>
+          <div className='grid grid-cols-3 gap-x-2 gap-y-14 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'>
+            {favoriteItems.map((item) => (
+              <VideoCard
+                key={item.id + item.source}
+                query={item.search_title}
+                {...item}
+                from='favorite'
+                type={item.episodes > 1 ? 'tv' : ''}
+              />
+            ))}
+            {favoriteItems.length === 0 && (
+              <div className='col-span-full py-8 text-center text-gray-500'>
+                暂无儿童收藏
+              </div>
+            )}
+          </div>
+        </section>
+      ) : (
+        <>
+          <ContinueWatching kidsOnly titles={titles} />
+          <div className='mb-6 flex flex-wrap justify-center gap-2'>
+            {[{ id: 'all', name: '全部' }, ...categories].map((category) => (
+              <button
+                key={category.id}
+                onClick={() => setActiveCategory(category.id)}
+                className={`rounded-full px-3 py-1.5 text-sm ${
+                  activeCategory === category.id
+                    ? 'bg-green-600 text-white'
+                    : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200'
+                }`}
+              >
+                {category.name}
+              </button>
+            ))}
+          </div>
+          <div className='grid grid-cols-3 gap-x-2 gap-y-14 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'>
+            {loading
+              ? Array.from({ length: 10 }).map((_, index) => (
+                  <div
+                    key={index}
+                    className='aspect-[2/3] animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800'
+                  />
+                ))
+              : visibleTitles.map((item) => {
+                  const doubanItem = kidsTitleToDoubanItem(item);
+                  return (
+                    <div key={item.doubanId} className='w-full'>
+                      <VideoCard
+                        from='douban'
+                        title={doubanItem.title}
+                        poster={doubanItem.poster}
+                        douban_id={Number(doubanItem.id)}
+                        rate={doubanItem.rate}
+                        year={doubanItem.year}
+                        type='movie'
+                      />
+                      {item.note && (
+                        <p className='mt-1 line-clamp-2 text-xs text-gray-500 dark:text-gray-400'>
+                          {item.note}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+            {!loading && visibleTitles.length === 0 && (
+              <div className='col-span-full py-8 text-center text-gray-500'>
+                这个分类暂时没有影片
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

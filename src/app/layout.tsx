@@ -8,6 +8,7 @@ import './globals.css';
 import { getConfig } from '@/lib/config';
 
 import { GlobalErrorIndicator } from '../components/GlobalErrorIndicator';
+import { KidsModeProvider } from '../components/KidsModeProvider';
 import { SiteProvider } from '../components/SiteProvider';
 import { ThemeProvider } from '../components/ThemeProvider';
 
@@ -124,8 +125,10 @@ export default async function RootLayout({
           disableTransitionOnChange
         >
           <SiteProvider siteName={siteName} announcement={announcement}>
-            {children}
-            <GlobalErrorIndicator />
+            <KidsModeProvider>
+              {children}
+              <GlobalErrorIndicator />
+            </KidsModeProvider>
           </SiteProvider>
         </ThemeProvider>
       </body>

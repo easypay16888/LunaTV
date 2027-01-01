@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthInfoFromCookie } from '@/lib/auth';
 import { getAvailableApiSites, getCacheTime } from '@/lib/config';
 import { getDetailFromApi } from '@/lib/downstream';
+import { assertKidsPlayable } from '@/lib/kids-mode/server';
 
 export const runtime = 'nodejs';
 
@@ -33,6 +34,21 @@ export async function GET(request: NextRequest) {
     }
 
     const result = await getDetailFromApi(apiSite, id);
+    const blocked = await assertKidsPlayable(
+      request,
+      {
+        title: result.title,
+        doubanId: result.douban_id,
+        year: result.year,
+        typeName: result.type_name,
+        desc: result.desc,
+        className: result.class,
+      },
+      authInfo.username
+    );
+    if (blocked) {
+      return blocked;
+    }
     const cacheTime = await getCacheTime();
 
     return NextResponse.json(result, {

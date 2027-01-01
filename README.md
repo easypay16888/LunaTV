@@ -27,6 +27,7 @@
 - 📱 **PWA**：离线缓存、安装到桌面/主屏，移动端原生体验。
 - 🌗 **响应式布局**：桌面侧边栏 + 移动底部导航，自适应各种屏幕尺寸。
 - 👿 **智能去广告**：自动跳过视频中的切片广告（实验性）。
+- 🧒 **儿童模式**：家长可一键切换到儿童片单，支持 PIN 锁、白名单与安全筛选。
 
 ### 注意：部署后项目为空壳项目，无内置播放源和直播源，需要自行收集
 
@@ -393,7 +394,9 @@ v100.0.0 以上版本可配合 [Selene](https://github.com/MoonTechLab/Selene) �
 
 [CC BY-NC-SA 4.0](LICENSE) © 2025 MoonTV & Contributors
 
-本项目采用 [知识共享 署名-非商业性使用-相同方式共享 4.0 国际许可协议](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh)：禁止任何商业化行为；任何衍生项目必须保留本项目地址与版权署名，并以相同协议开源。
+本项目基于 [MoonTechLab/LunaTV](https://github.com/MoonTechLab/LunaTV) 修改，采用 [知识共享 署名-非商业性使用-相同方式共享 4.0 国际许可协议](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh)：禁止任何商业化行为；任何衍生项目必须保留本项目地址与版权署名，并以相同协议开源。
+
+儿童模式相关改动同样遵循上述许可与署名要求。
 
 ## 致谢
 

@@ -362,6 +362,26 @@ export function configSelfCheck(adminConfig: AdminConfig): AdminConfig {
   if (!adminConfig.LiveConfig || !Array.isArray(adminConfig.LiveConfig)) {
     adminConfig.LiveConfig = [];
   }
+  if (adminConfig.KidsModeConfig) {
+    if (
+      adminConfig.KidsModeConfig.FilterMode !== 'extended' &&
+      adminConfig.KidsModeConfig.FilterMode !== 'strict'
+    ) {
+      adminConfig.KidsModeConfig.FilterMode = 'strict';
+    }
+    if (
+      !adminConfig.KidsModeConfig.Categories ||
+      !Array.isArray(adminConfig.KidsModeConfig.Categories)
+    ) {
+      adminConfig.KidsModeConfig.Categories = [];
+    }
+    if (
+      adminConfig.KidsModeConfig.Titles &&
+      !Array.isArray(adminConfig.KidsModeConfig.Titles)
+    ) {
+      adminConfig.KidsModeConfig.Titles = [];
+    }
+  }
 
   // 站长变更自检
   const ownerUser = process.env.USERNAME;
@@ -437,6 +457,10 @@ export async function resetConfig() {
     originConfig = {} as AdminConfig;
   }
   const adminConfig = await getInitConfig(originConfig.ConfigFile, originConfig.ConfigSubscribtion);
+  // 重置站点配置时保留儿童模式片单与家长 PIN，避免误伤已有家长设置
+  if (originConfig.KidsModeConfig) {
+    adminConfig.KidsModeConfig = originConfig.KidsModeConfig;
+  }
   cachedConfig = adminConfig;
   cachedConfigAt = Date.now();
   await db.saveAdminConfig(adminConfig);

@@ -217,6 +217,7 @@ export class UpstashRedisStorage implements IStorage {
 
     // 删除跳过片头片尾配置（Hash key 直接删除）
     await withRetry(() => this.client.del(this.skipHashKey(userName)));
+    await withRetry(() => this.client.del(this.kidsModeKey(userName)));
   }
 
   // ---------- 搜索历史 ----------
@@ -477,6 +478,24 @@ export class UpstashRedisStorage implements IStorage {
       console.log(`密码迁移完成，共迁移 ${count} 个用户`);
     } catch (error) {
       console.error('密码迁移失败:', error);
+    }
+  }
+
+  // ---------- 儿童模式 ----------
+  private kidsModeKey(user: string) {
+    return `u:${user}:kidsmode`;
+  }
+
+  async getKidsModeEnabled(userName: string): Promise<boolean> {
+    const val = await withRetry(() => this.client.get(this.kidsModeKey(userName)));
+    return val === '1';
+  }
+
+  async setKidsModeEnabled(userName: string, enabled: boolean): Promise<void> {
+    if (enabled) {
+      await withRetry(() => this.client.set(this.kidsModeKey(userName), '1'));
+    } else {
+      await withRetry(() => this.client.del(this.kidsModeKey(userName)));
     }
   }
 

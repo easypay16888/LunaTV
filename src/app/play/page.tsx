@@ -21,10 +21,14 @@ import {
   saveSkipConfig,
   subscribeToDataUpdates,
 } from '@/lib/db.client';
+import { fetchKidsCatalog } from '@/lib/kids-mode/client';
+import { filterKidsSearchResults, isKidsSafeContent } from '@/lib/kids-mode/filter';
+import { KidsFilterMode, KidsTitle } from '@/lib/kids-mode/types';
 import { SearchResult } from '@/lib/types';
 import { getVideoResolutionFromM3u8, processImageUrl } from '@/lib/utils';
 
 import EpisodeSelector from '@/components/EpisodeSelector';
+import { useKidsMode } from '@/components/KidsModeProvider';
 import PageLayout from '@/components/PageLayout';
 
 // 扩展 HTMLVideoElement 类型以支持 hls 属性
@@ -45,6 +49,11 @@ interface WakeLockSentinel {
 function PlayPageClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { enabled: kidsMode } = useKidsMode();
+  const [kidsTitles, setKidsTitles] = useState<KidsTitle[]>([]);
+  const [kidsFilterMode, setKidsFilterMode] = useState<KidsFilterMode>('strict');
+  const [kidsBlocked, setKidsBlocked] = useState(false);
+  const [kidsCatalogReady, setKidsCatalogReady] = useState(false);
 
   // -----------------------------------------------------------------------------
   // 状态变量（State）
@@ -652,8 +661,24 @@ function PlayPageClient() {
     updateVideoUrl(detail, currentEpisodeIndex);
   }, [detail, currentEpisodeIndex]);
 
+  useEffect(() => {
+    if (!kidsMode) {
+      setKidsCatalogReady(true);
+      return;
+    }
+    fetchKidsCatalog()
+      .then((catalog) => {
+        setKidsTitles(catalog.titles);
+        setKidsFilterMode(catalog.filterMode);
+      })
+      .finally(() => setKidsCatalogReady(true));
+  }, [kidsMode]);
+
   // 进入页面时直接获取全部源信息
   useEffect(() => {
+    if (!kidsCatalogReady) {
+      return;
+    }
     const fetchSourceDetail = async (
       source: string,
       id: string
@@ -665,7 +690,29 @@ function PlayPageClient() {
         if (!detailResponse.ok) {
           throw new Error('获取视频详情失败');
         }
+        if (detailResponse.status === 403) {
+          setKidsBlocked(true);
+          return [];
+        }
         const detailData = (await detailResponse.json()) as SearchResult;
+        if (
+          kidsMode &&
+          !isKidsSafeContent(
+            kidsTitles,
+            {
+              title: detailData.title,
+              doubanId: detailData.douban_id,
+              year: detailData.year,
+              typeName: detailData.type_name,
+              desc: detailData.desc,
+              className: detailData.class,
+            },
+            kidsFilterMode
+          )
+        ) {
+          setKidsBlocked(true);
+          return [];
+        }
         setAvailableSources([detailData]);
         return [detailData];
       } catch (err) {
@@ -685,9 +732,13 @@ function PlayPageClient() {
           throw new Error('搜索失败');
         }
         const data = await response.json();
+        const rawResults = Array.isArray(data.results) ? data.results : [];
+        const kidsFiltered = kidsMode
+          ? filterKidsSearchResults(rawResults, kidsTitles, kidsFilterMode)
+          : rawResults;
 
         // 处理搜索结果，根据规则过滤
-        const results = data.results.filter(
+        const results = kidsFiltered.filter(
           (result: SearchResult) =>
             result.title.replaceAll(' ', '').toLowerCase() ===
             videoTitleRef.current.replaceAll(' ', '').toLowerCase() &&
@@ -716,6 +767,20 @@ function PlayPageClient() {
         setLoading(false);
         return;
       }
+      if (
+        kidsMode &&
+        videoTitle &&
+        !isKidsSafeContent(
+          kidsTitles,
+          { title: videoTitle, year: videoYear },
+          kidsFilterMode
+        )
+      ) {
+        setKidsBlocked(true);
+        setError('儿童模式已开启，这部影片暂不可观看');
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       setLoadingStage(currentSource && currentId ? 'fetching' : 'searching');
       setLoadingMessage(
@@ -735,7 +800,14 @@ function PlayPageClient() {
         sourcesInfo = await fetchSourceDetail(currentSource, currentId);
       }
       if (sourcesInfo.length === 0) {
-        setError('未找到匹配结果');
+        setError(
+          kidsBlocked || kidsMode
+            ? '儿童模式已开启，这部影片暂不可观看'
+            : '未找到匹配结果'
+        );
+        if (kidsMode) {
+          setKidsBlocked(true);
+        }
         setLoading(false);
         return;
       }
@@ -799,7 +871,7 @@ function PlayPageClient() {
     };
 
     initAll();
-  }, []);
+  }, [kidsCatalogReady, kidsMode, kidsTitles, kidsFilterMode]);
 
   // 播放记录处理
   useEffect(() => {
@@ -1750,6 +1822,30 @@ function PlayPageClient() {
                 {loadingMessage}
               </p>
             </div>
+          </div>
+        </div>
+      </PageLayout>
+    );
+  }
+
+  if (kidsBlocked) {
+    return (
+      <PageLayout activePath='/play'>
+        <div className='flex min-h-screen items-center justify-center px-6'>
+          <div className='max-w-md rounded-2xl bg-amber-50 p-8 text-center shadow-lg dark:bg-amber-900/20'>
+            <div className='mb-4 text-5xl'>🧸</div>
+            <h2 className='text-2xl font-bold text-amber-800 dark:text-amber-200'>
+              这部影片现在不能看哦
+            </h2>
+            <p className='mt-3 text-sm text-amber-700 dark:text-amber-300'>
+              儿童模式已开启。请回到儿童片单，选择适合小朋友观看的内容。
+            </p>
+            <button
+              onClick={() => router.push('/kids')}
+              className='mt-6 rounded-lg bg-green-600 px-4 py-2 text-white'
+            >
+              返回儿童片单
+            </button>
           </div>
         </div>
       </PageLayout>
