@@ -12,18 +12,26 @@ import {
   fetchKidsCatalog,
   kidsTitleToDoubanItem,
 } from '@/lib/kids-mode/client';
-import { filterKidsTitlesByCategory } from '@/lib/kids-mode/filter';
-import { KidsCategory, KidsTitle } from '@/lib/kids-mode/types';
+import {
+  filterKidsBrowseTitles,
+  filterKidsTitlesByCategory,
+  filterKidsTitlesByMediaType,
+} from '@/lib/kids-mode/filter';
+import { KidsCategory, KidsMediaType, KidsTitle } from '@/lib/kids-mode/types';
 
 import CapsuleSwitch from '@/components/CapsuleSwitch';
 import ContinueWatching from '@/components/ContinueWatching';
 import VideoCard from '@/components/VideoCard';
+
+type MediaFilter = 'all' | KidsMediaType;
 
 export default function KidsBrowse() {
   const [activeTab, setActiveTab] = useState<'home' | 'favorites'>('home');
   const [categories, setCategories] = useState<KidsCategory[]>([]);
   const [titles, setTitles] = useState<KidsTitle[]>([]);
   const [activeCategory, setActiveCategory] = useState('all');
+  const [mediaType, setMediaType] = useState<MediaFilter>('all');
+  const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [favoriteItems, setFavoriteItems] = useState<
     Array<{
@@ -54,9 +62,59 @@ export default function KidsBrowse() {
     load();
   }, []);
 
+  const mediaScopedTitles = useMemo(
+    () => filterKidsTitlesByMediaType(titles, mediaType),
+    [titles, mediaType]
+  );
+
   const visibleTitles = useMemo(
-    () => filterKidsTitlesByCategory(titles, activeCategory),
-    [titles, activeCategory]
+    () =>
+      filterKidsBrowseTitles(titles, {
+        categoryId: activeCategory,
+        mediaType,
+        query,
+      }),
+    [titles, activeCategory, mediaType, query]
+  );
+
+  const categoryCounts = useMemo(() => {
+    const searched = filterKidsBrowseTitles(mediaScopedTitles, { query });
+    const counts: Record<string, number> = { all: searched.length };
+    categories.forEach((category) => {
+      counts[category.id] = filterKidsTitlesByCategory(
+        searched,
+        category.id
+      ).length;
+    });
+    return counts;
+  }, [categories, mediaScopedTitles, query]);
+
+  const movieCount = useMemo(
+    () =>
+      filterKidsBrowseTitles(titles, {
+        categoryId: activeCategory,
+        mediaType: 'movie',
+        query,
+      }).length,
+    [titles, activeCategory, query]
+  );
+  const tvCount = useMemo(
+    () =>
+      filterKidsBrowseTitles(titles, {
+        categoryId: activeCategory,
+        mediaType: 'tv',
+        query,
+      }).length,
+    [titles, activeCategory, query]
+  );
+  const allMediaCount = useMemo(
+    () =>
+      filterKidsBrowseTitles(titles, {
+        categoryId: activeCategory,
+        mediaType: 'all',
+        query,
+      }).length,
+    [titles, activeCategory, query]
   );
 
   const allowedTitleSet = useMemo(
@@ -107,7 +165,7 @@ export default function KidsBrowse() {
           儿童模式
         </h1>
         <p className='mt-1 text-sm text-gray-500 dark:text-gray-400'>
-          精选适合小朋友观看的影片和纪录片
+          精选适合小朋友观看的影片、剧集和纪录片
         </p>
       </div>
 
@@ -158,6 +216,36 @@ export default function KidsBrowse() {
       ) : (
         <>
           <ContinueWatching kidsOnly titles={titles} />
+          <div className='mb-4 mx-auto max-w-xl'>
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder='搜索片名或简介'
+              className='w-full rounded-full border border-gray-200 bg-white px-4 py-2 text-sm shadow-sm outline-none focus:border-green-500 dark:border-gray-700 dark:bg-gray-900'
+            />
+          </div>
+          <div className='mb-4 flex flex-wrap justify-center gap-2'>
+            {(
+              [
+                { id: 'all', name: '全部', count: allMediaCount },
+                { id: 'movie', name: '电影', count: movieCount },
+                { id: 'tv', name: '剧集与纪录片', count: tvCount },
+              ] as Array<{ id: MediaFilter; name: string; count: number }>
+            ).map((item) => (
+              <button
+                key={item.id}
+                onClick={() => setMediaType(item.id)}
+                className={`rounded-full px-3 py-1.5 text-sm ${
+                  mediaType === item.id
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200'
+                }`}
+              >
+                {item.name}
+                <span className='ml-1 text-xs opacity-80'>{item.count}</span>
+              </button>
+            ))}
+          </div>
           <div className='mb-6 flex flex-wrap justify-center gap-2'>
             {[{ id: 'all', name: '全部' }, ...categories].map((category) => (
               <button
@@ -170,6 +258,9 @@ export default function KidsBrowse() {
                 }`}
               >
                 {category.name}
+                <span className='ml-1 text-xs opacity-80'>
+                  {categoryCounts[category.id] ?? 0}
+                </span>
               </button>
             ))}
           </div>
@@ -192,7 +283,7 @@ export default function KidsBrowse() {
                         douban_id={Number(doubanItem.id)}
                         rate={doubanItem.rate}
                         year={doubanItem.year}
-                        type='movie'
+                        type={item.mediaType === 'tv' ? 'tv' : 'movie'}
                       />
                       {item.note && (
                         <p className='mt-1 line-clamp-2 text-xs text-gray-500 dark:text-gray-400'>
@@ -204,7 +295,7 @@ export default function KidsBrowse() {
                 })}
             {!loading && visibleTitles.length === 0 && (
               <div className='col-span-full py-8 text-center text-gray-500'>
-                这个分类暂时没有影片
+                没有找到匹配的影片
               </div>
             )}
           </div>

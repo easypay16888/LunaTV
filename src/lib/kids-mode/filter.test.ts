@@ -1,22 +1,38 @@
 import { DEFAULT_KIDS_CATEGORIES, DEFAULT_KIDS_TITLES } from './catalog';
 import {
   containsBlockedKeyword,
+  filterKidsBrowseTitles,
   filterKidsSearchResults,
   filterKidsTitlesByCategory,
+  filterKidsTitlesByMediaType,
   isFourDigitPin,
   isKidsSafeContent,
   isWhitelistedContent,
   searchKidsTitles,
   titlesLooselyMatch,
 } from './filter';
+import { KidsTitle } from './types';
 
 describe('kids mode catalog', () => {
-  it('ships 25 verified titles across the five kids categories', () => {
-    expect(DEFAULT_KIDS_TITLES).toHaveLength(25);
+  it('ships 247 verified titles across the eight kids categories', () => {
+    expect(DEFAULT_KIDS_CATEGORIES).toHaveLength(8);
+    expect(DEFAULT_KIDS_TITLES).toHaveLength(247);
+    expect(
+      DEFAULT_KIDS_TITLES.filter((item) => item.mediaType === 'movie')
+    ).toHaveLength(182);
+    expect(
+      DEFAULT_KIDS_TITLES.filter((item) => item.mediaType === 'tv')
+    ).toHaveLength(65);
     const categoryIds = new Set(DEFAULT_KIDS_CATEGORIES.map((item) => item.id));
+    const doubanIds = new Set(DEFAULT_KIDS_TITLES.map((item) => item.doubanId));
+    expect(doubanIds.size).toBe(247);
     DEFAULT_KIDS_TITLES.forEach((title) => {
       expect(title.doubanId).toMatch(/^\d+$/);
       expect(title.title).toBeTruthy();
+      expect(title.poster).toBeTruthy();
+      expect(title.mediaType === 'movie' || title.mediaType === 'tv').toBe(
+        true
+      );
       expect(categoryIds.has(title.category)).toBe(true);
     });
   });
@@ -91,13 +107,41 @@ describe('kids mode whitelist and filters', () => {
     ]);
   });
 
-  it('filters catalog search and categories', () => {
+  it('filters catalog search, categories, and media types', () => {
     expect(searchKidsTitles(DEFAULT_KIDS_TITLES, '龙猫')[0].title).toBe('龙猫');
     expect(
-      filterKidsTitlesByCategory(DEFAULT_KIDS_TITLES, 'nature')
-    ).toHaveLength(3);
+      filterKidsTitlesByCategory(DEFAULT_KIDS_TITLES, 'nature-history').length
+    ).toBeGreaterThan(0);
     expect(filterKidsTitlesByCategory(DEFAULT_KIDS_TITLES, 'all')).toHaveLength(
-      25
+      247
     );
+    expect(
+      filterKidsTitlesByMediaType(DEFAULT_KIDS_TITLES, 'movie')
+    ).toHaveLength(182);
+    expect(filterKidsTitlesByMediaType(DEFAULT_KIDS_TITLES, 'tv')).toHaveLength(
+      65
+    );
+    expect(
+      filterKidsBrowseTitles(DEFAULT_KIDS_TITLES, {
+        categoryId: 'fantasy',
+        mediaType: 'tv',
+        query: '罗小黑',
+      }).map((item) => item.title)
+    ).toEqual(['罗小黑战记']);
+  });
+
+  it('keeps saved titles that omit mediaType visible in browse filters', () => {
+    const legacyTitles: KidsTitle[] = [
+      {
+        doubanId: '1291560',
+        title: '龙猫',
+        category: 'fantasy',
+      },
+    ];
+    expect(filterKidsTitlesByMediaType(legacyTitles, 'movie')).toHaveLength(1);
+    expect(filterKidsTitlesByMediaType(legacyTitles, 'tv')).toHaveLength(1);
+    expect(
+      filterKidsBrowseTitles(legacyTitles, { mediaType: 'all', query: '龙猫' })
+    ).toHaveLength(1);
   });
 });

@@ -39,7 +39,8 @@ import {
   Video,
 } from 'lucide-react';
 import { GripVertical } from 'lucide-react';
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { AdminConfig, AdminConfigResult } from '@/lib/admin.types';
@@ -310,6 +311,7 @@ interface CollapsibleTabProps {
   isExpanded: boolean;
   onToggle: () => void;
   children: React.ReactNode;
+  id?: string;
 }
 
 const CollapsibleTab = ({
@@ -318,9 +320,13 @@ const CollapsibleTab = ({
   isExpanded,
   onToggle,
   children,
+  id,
 }: CollapsibleTabProps) => {
   return (
-    <div className='rounded-xl shadow-sm mb-4 overflow-hidden bg-white/80 backdrop-blur-md dark:bg-gray-800/50 dark:ring-1 dark:ring-gray-700'>
+    <div
+      id={id}
+      className='rounded-xl shadow-sm mb-4 overflow-hidden bg-white/80 backdrop-blur-md dark:bg-gray-800/50 dark:ring-1 dark:ring-gray-700'
+    >
       <button
         onClick={onToggle}
         className='w-full px-6 py-4 flex items-center justify-between bg-gray-50/70 dark:bg-gray-800/60 hover:bg-gray-100/80 dark:hover:bg-gray-700/60 transition-colors'
@@ -4531,6 +4537,8 @@ const LiveSourceConfig = ({
 function AdminPageClient() {
   const { alertModal, showAlert, hideAlert } = useAlertModal();
   const { isLoading, withLoading } = useLoadingState();
+  const searchParams = useSearchParams();
+  const kidsModeTabRef = useRef<HTMLDivElement | null>(null);
   const [config, setConfig] = useState<AdminConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -4580,6 +4588,23 @@ function AdminPageClient() {
     // 首次加载时显示骨架
     fetchConfig(true);
   }, [fetchConfig]);
+
+  useEffect(() => {
+    if (searchParams.get('tab') !== 'kids' || loading) {
+      return;
+    }
+    setExpandedTabs((prev) => ({
+      ...prev,
+      kidsMode: true,
+    }));
+    const timer = window.setTimeout(() => {
+      kidsModeTabRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [searchParams, loading]);
 
   // 切换标签展开状态
   const toggleTab = (tabKey: string) => {
@@ -4674,19 +4699,22 @@ function AdminPageClient() {
             </CollapsibleTab>
           )}
 
-          <CollapsibleTab
-            title='儿童模式管理'
-            icon={
-              <Baby
-                size={20}
-                className='text-gray-600 dark:text-gray-400'
-              />
-            }
-            isExpanded={expandedTabs.kidsMode}
-            onToggle={() => toggleTab('kidsMode')}
-          >
-            <KidsModeAdmin />
-          </CollapsibleTab>
+          <div ref={kidsModeTabRef}>
+            <CollapsibleTab
+              id='kids-mode-admin'
+              title='儿童模式管理'
+              icon={
+                <Baby
+                  size={20}
+                  className='text-gray-600 dark:text-gray-400'
+                />
+              }
+              isExpanded={expandedTabs.kidsMode}
+              onToggle={() => toggleTab('kidsMode')}
+            >
+              <KidsModeAdmin />
+            </CollapsibleTab>
+          </div>
 
           {/* 站点配置标签 */}
           <CollapsibleTab

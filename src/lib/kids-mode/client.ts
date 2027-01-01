@@ -27,6 +27,19 @@ export async function fetchKidsCatalog(): Promise<KidsModePublicConfig> {
   return response.json();
 }
 
+export async function saveKidsParentPin(pin: string): Promise<void> {
+  const response = await fetch('/api/admin/kids-mode', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin }),
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error || '保存家长 PIN 失败');
+  }
+}
+
 export async function enableKidsMode(): Promise<KidsModeStatus> {
   const response = await fetch('/api/kids-mode', {
     method: 'POST',

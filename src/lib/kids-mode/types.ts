@@ -1,5 +1,7 @@
 export type KidsFilterMode = 'strict' | 'extended';
 
+export type KidsMediaType = 'movie' | 'tv';
+
 export interface KidsCategory {
   id: string;
   name: string;
@@ -9,6 +11,7 @@ export interface KidsTitle {
   doubanId: string;
   title: string;
   category: string;
+  mediaType?: KidsMediaType;
   note?: string;
   year?: string;
   poster?: string;
