@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { getAuthInfoFromBrowserCookie } from '@/lib/auth';
-import { saveKidsParentPin } from '@/lib/kids-mode/client';
+import { fetchKidsModeStatus, saveKidsParentPin } from '@/lib/kids-mode/client';
 
 import { useKidsMode } from './KidsModeProvider';
 
@@ -24,6 +24,7 @@ export default function KidsModeToggle({
 }: KidsModeToggleProps) {
   const router = useRouter();
   const { enabled, pinSet, enable, disable, refresh } = useKidsMode();
+  const [pinRequired, setPinRequired] = useState(pinSet);
   const [open, setOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [pin, setPin] = useState('');
@@ -35,6 +36,10 @@ export default function KidsModeToggle({
   useEffect(() => {
     setIsAdmin(canManageKidsPin());
   }, []);
+
+  useEffect(() => {
+    setPinRequired(pinSet);
+  }, [pinSet]);
 
   const enterKidsMode = async () => {
     setLoading(true);
@@ -51,11 +56,21 @@ export default function KidsModeToggle({
     }
   };
 
-  const handleEnableClick = () => {
+  const handleEnableClick = async () => {
     setError('');
-    if (!pinSet && canManageKidsPin()) {
-      setSetupOpen(true);
-      return;
+    try {
+      const status = await fetchKidsModeStatus();
+      setPinRequired(status.pinSet);
+      await refresh();
+      if (!status.pinSet && canManageKidsPin()) {
+        setSetupOpen(true);
+        return;
+      }
+    } catch {
+      if (!pinSet && canManageKidsPin()) {
+        setSetupOpen(true);
+        return;
+      }
     }
     void enterKidsMode();
   };
@@ -85,7 +100,7 @@ export default function KidsModeToggle({
     setLoading(true);
     setError('');
     try {
-      if (pinSet) {
+      if (pinRequired) {
         await disable({ pin });
       } else {
         await disable({ confirm: true });
@@ -112,7 +127,7 @@ export default function KidsModeToggle({
               <h3 className='text-lg font-semibold text-gray-900 dark:text-gray-100'>
                 退出儿童模式
               </h3>
-              {pinSet ? (
+              {pinRequired ? (
                 <>
                   <p className='mt-2 text-sm text-gray-600 dark:text-gray-300'>
                     请输入 4 位家长 PIN
@@ -128,6 +143,12 @@ export default function KidsModeToggle({
                     className='mt-3 w-full rounded-lg border border-gray-300 px-3 py-2 text-center text-lg tracking-[0.5em] dark:border-gray-600 dark:bg-gray-800'
                     placeholder='••••'
                   />
+                  {!isAdmin && (
+                    <p className='mt-2 text-sm text-gray-600 dark:text-gray-300'>
+                      家长 PIN
+                      由管理员设置和修改。如需更改，请联系站长或管理员。
+                    </p>
+                  )}
                 </>
               ) : (
                 <div className='mt-2 space-y-2 text-sm text-gray-600 dark:text-gray-300'>
@@ -158,13 +179,13 @@ export default function KidsModeToggle({
                   </button>
                   <button
                     onClick={() => handleDisable(false)}
-                    disabled={loading || (pinSet && pin.length !== 4)}
+                    disabled={loading || (pinRequired && pin.length !== 4)}
                     className='flex-1 rounded-lg bg-green-600 px-3 py-2 text-sm text-white disabled:opacity-50'
                   >
                     {loading ? '处理中...' : '确认退出'}
                   </button>
                 </div>
-                {!pinSet && isAdmin && (
+                {!pinRequired && isAdmin && (
                   <button
                     onClick={() => handleDisable(true)}
                     disabled={loading}
@@ -243,9 +264,16 @@ export default function KidsModeToggle({
       <button
         onClick={() => {
           if (enabled) {
-            setOpen(true);
+            void fetchKidsModeStatus()
+              .then((status) => {
+                setPinRequired(status.pinSet);
+              })
+              .catch(() => undefined)
+              .finally(() => {
+                setOpen(true);
+              });
           } else {
-            handleEnableClick();
+            void handleEnableClick();
           }
         }}
         className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
