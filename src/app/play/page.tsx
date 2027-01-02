@@ -24,6 +24,7 @@ import {
 import { fetchKidsCatalog } from '@/lib/kids-mode/client';
 import { filterKidsSearchResults, isKidsSafeContent } from '@/lib/kids-mode/filter';
 import { KidsFilterMode, KidsTitle } from '@/lib/kids-mode/types';
+import { playSourceMatches } from '@/lib/play-title-match';
 import { SearchResult } from '@/lib/types';
 import { getVideoResolutionFromM3u8, processImageUrl } from '@/lib/utils';
 
@@ -740,11 +741,11 @@ function PlayPageClient() {
         // 处理搜索结果，根据规则过滤
         const results = kidsFiltered.filter(
           (result: SearchResult) =>
-            result.title.replaceAll(' ', '').toLowerCase() ===
-            videoTitleRef.current.replaceAll(' ', '').toLowerCase() &&
-            (videoYearRef.current
-              ? result.year.toLowerCase() === videoYearRef.current.toLowerCase()
-              : true) &&
+            playSourceMatches(
+              result,
+              videoTitleRef.current,
+              videoYearRef.current
+            ) &&
             (searchType
               ? (searchType === 'tv' && result.episodes.length > 1) ||
               (searchType === 'movie' && result.episodes.length === 1)

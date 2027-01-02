@@ -363,8 +363,20 @@ export async function getDoubanRecommends(
       return fetchDoubanRecommends(params, proxyUrl);
     case 'direct':
     default:
+      const query = new URLSearchParams({
+        kind,
+        limit: String(pageLimit),
+        start: String(pageStart),
+        category: category || '',
+        format: format || '',
+        region: region || '',
+        year: year || '',
+        platform: platform || '',
+        sort: sort || '',
+        label: label || '',
+      });
       const response = await fetch(
-        `/api/douban/recommends?kind=${kind}&limit=${pageLimit}&start=${pageStart}&category=${category}&format=${format}&region=${region}&year=${year}&platform=${platform}&sort=${sort}&label=${label}`
+        `/api/douban/recommends?${query.toString()}`
       );
 
       return response.json();

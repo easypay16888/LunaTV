@@ -16,19 +16,42 @@ interface DoubanSelectorProps {
   type: 'movie' | 'tv' | 'show' | 'anime';
   primarySelection?: string;
   secondarySelection?: string;
+  multiLevelValues?: Record<string, string>;
   onPrimaryChange: (value: string) => void;
   onSecondaryChange: (value: string) => void;
   onMultiLevelChange?: (values: Record<string, string>) => void;
+  onPlatformShortcut?: (platform: string) => void;
   onWeekdayChange: (weekday: string) => void;
 }
+
+const TV_PLATFORM_SHORTCUTS = [
+  'Netflix',
+  'HBO',
+  'Apple TV+',
+  'Disney+',
+  'Amazon',
+  'BBC',
+  'NHK',
+];
+
+const MOVIE_PLATFORM_SHORTCUTS = [
+  'Netflix',
+  'HBO',
+  '迪士尼',
+  '皮克斯',
+  '吉卜力',
+  'BBC',
+];
 
 const DoubanSelector: React.FC<DoubanSelectorProps> = ({
   type,
   primarySelection,
   secondarySelection,
+  multiLevelValues,
   onPrimaryChange,
   onSecondaryChange,
   onMultiLevelChange,
+  onPlatformShortcut,
   onWeekdayChange,
 }) => {
   // 为不同的选择器创建独立的refs和状态
@@ -104,6 +127,49 @@ const DoubanSelector: React.FC<DoubanSelectorProps> = ({
   // 处理多级选择器变化
   const handleMultiLevelChange = (values: Record<string, string>) => {
     onMultiLevelChange?.(values);
+  };
+
+  const selectedPlatform = multiLevelValues?.platform || 'all';
+  const platformShortcuts =
+    type === 'tv'
+      ? TV_PLATFORM_SHORTCUTS
+      : type === 'movie'
+      ? MOVIE_PLATFORM_SHORTCUTS
+      : [];
+
+  const renderPlatformShortcuts = () => {
+    if (platformShortcuts.length === 0 || !onPlatformShortcut) {
+      return null;
+    }
+
+    return (
+      <div className='flex flex-col sm:flex-row sm:items-center gap-2'>
+        <span className='text-xs sm:text-sm font-medium text-gray-600 dark:text-gray-400 min-w-[48px]'>
+          {type === 'movie' ? '厂牌' : '平台'}
+        </span>
+        <div className='overflow-x-auto'>
+          <div className='inline-flex rounded-full p-0.5 sm:p-1 bg-gray-200/60 dark:bg-gray-700/60 backdrop-blur-sm gap-0.5 sm:gap-1'>
+            {platformShortcuts.map((platform) => {
+              const isActive = selectedPlatform === platform;
+              return (
+                <button
+                  key={platform}
+                  type='button'
+                  onClick={() => onPlatformShortcut(platform)}
+                  className={`relative z-10 px-2 py-1 sm:px-3 sm:py-1.5 text-xs sm:text-sm font-medium rounded-full transition-all duration-200 whitespace-nowrap ${
+                    isActive
+                      ? 'bg-white text-green-600 shadow-sm dark:bg-gray-500 dark:text-green-300 cursor-pointer'
+                      : 'text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100 cursor-pointer'
+                  }`}
+                >
+                  {platform}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
   };
 
   // 更新指示器位置的通用函数
@@ -371,6 +437,8 @@ const DoubanSelector: React.FC<DoubanSelectorProps> = ({
             </div>
           </div>
 
+          {renderPlatformShortcuts()}
+
           {/* 二级选择器 - 只在非"全部"时显示 */}
           {primarySelection !== '全部' ? (
             <div className='flex flex-col sm:flex-row sm:items-center gap-2'>
@@ -397,6 +465,7 @@ const DoubanSelector: React.FC<DoubanSelectorProps> = ({
                   key={`${type}-${primarySelection}`}
                   onChange={handleMultiLevelChange}
                   contentType={type}
+                  initialValues={multiLevelValues}
                 />
               </div>
             </div>
@@ -421,6 +490,8 @@ const DoubanSelector: React.FC<DoubanSelectorProps> = ({
               )}
             </div>
           </div>
+
+          {renderPlatformShortcuts()}
 
           {/* 二级选择器 - 只在选中"最近热门"时显示，选中"全部"时显示多级选择器 */}
           {(primarySelection || tvPrimaryOptions[1].value) === '最近热门' ? (
@@ -448,6 +519,7 @@ const DoubanSelector: React.FC<DoubanSelectorProps> = ({
                   key={`${type}-${primarySelection}`}
                   onChange={handleMultiLevelChange}
                   contentType={type}
+                  initialValues={multiLevelValues}
                 />
               </div>
             </div>
@@ -496,12 +568,14 @@ const DoubanSelector: React.FC<DoubanSelectorProps> = ({
                     key={`anime-tv-${primarySelection}`}
                     onChange={handleMultiLevelChange}
                     contentType='anime-tv'
+                    initialValues={multiLevelValues}
                   />
                 ) : (
                   <MultiLevelSelector
                     key={`anime-movie-${primarySelection}`}
                     onChange={handleMultiLevelChange}
                     contentType='anime-movie'
+                    initialValues={multiLevelValues}
                   />
                 )}
               </div>
@@ -554,6 +628,7 @@ const DoubanSelector: React.FC<DoubanSelectorProps> = ({
                   key={`${type}-${primarySelection}`}
                   onChange={handleMultiLevelChange}
                   contentType={type}
+                  initialValues={multiLevelValues}
                 />
               </div>
             </div>
