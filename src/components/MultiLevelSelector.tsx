@@ -18,11 +18,22 @@ interface MultiLevelCategory {
 interface MultiLevelSelectorProps {
   onChange: (values: Record<string, string>) => void;
   contentType?: 'movie' | 'tv' | 'show' | 'anime-tv' | 'anime-movie';
+  initialValues?: Record<string, string>;
 }
+
+const DEFAULT_SELECTIONS: Record<string, string> = {
+  type: 'all',
+  region: 'all',
+  year: 'all',
+  platform: 'all',
+  label: 'all',
+  sort: 'T',
+};
 
 const MultiLevelSelector: React.FC<MultiLevelSelectorProps> = ({
   onChange,
   contentType = 'movie',
+  initialValues,
 }) => {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [dropdownPosition, setDropdownPosition] = useState<{
@@ -31,6 +42,7 @@ const MultiLevelSelector: React.FC<MultiLevelSelectorProps> = ({
     width: number;
   }>({ x: 0, y: 0, width: 0 });
   const [values, setValues] = useState<Record<string, string>>({});
+  const initialValuesKey = JSON.stringify(initialValues || {});
   const categoryRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -236,20 +248,43 @@ const MultiLevelSelector: React.FC<MultiLevelSelectorProps> = ({
 
     switch (contentType) {
       case 'movie':
-        return baseOptions; // 电影不需要平台选项
+      case 'anime-movie':
+        return [
+          ...baseOptions,
+          { label: 'Netflix', value: 'netflix' },
+          { label: 'HBO', value: 'hbo' },
+          { label: 'BBC', value: 'bbc' },
+          { label: 'NHK', value: 'nhk' },
+          { label: '迪士尼', value: 'disney' },
+          { label: '皮克斯', value: 'pixar' },
+          { label: '吉卜力', value: 'ghibli' },
+          { label: '梦工厂', value: 'dreamworks' },
+          { label: '漫威', value: 'marvel' },
+          { label: 'DC', value: 'dc' },
+        ];
       case 'tv':
       case 'anime-tv':
       case 'show':
         return [
           ...baseOptions,
+          { label: 'Netflix', value: 'netflix' },
+          { label: 'HBO', value: 'hbo' },
+          { label: 'Apple TV+', value: 'apple_tv' },
+          { label: 'Disney+', value: 'disney_plus' },
+          { label: 'Amazon', value: 'amazon' },
+          { label: 'Hulu', value: 'hulu' },
+          { label: 'BBC', value: 'bbc' },
+          { label: 'NHK', value: 'nhk' },
+          { label: 'FX', value: 'fx' },
+          { label: 'AMC', value: 'amc' },
+          { label: 'Showtime', value: 'showtime' },
+          { label: 'Paramount+', value: 'paramount_plus' },
           { label: '腾讯视频', value: 'tencent' },
           { label: '爱奇艺', value: 'iqiyi' },
           { label: '优酷', value: 'youku' },
+          { label: '芒果TV', value: 'mango_tv' },
+          { label: '哔哩哔哩', value: 'bilibili' },
           { label: '湖南卫视', value: 'hunan_tv' },
-          { label: 'Netflix', value: 'netflix' },
-          { label: 'HBO', value: 'hbo' },
-          { label: 'BBC', value: 'bbc' },
-          { label: 'NHK', value: 'nhk' },
           { label: 'CBS', value: 'cbs' },
           { label: 'NBC', value: 'nbc' },
           { label: 'tvN', value: 'tvn' },
@@ -263,19 +298,19 @@ const MultiLevelSelector: React.FC<MultiLevelSelectorProps> = ({
   const categories: MultiLevelCategory[] = [
     ...(contentType !== 'anime-tv' && contentType !== 'anime-movie'
       ? [
-        {
-          key: 'type',
-          label: '类型',
-          options: getTypeOptions(contentType),
-        },
-      ]
+          {
+            key: 'type',
+            label: '类型',
+            options: getTypeOptions(contentType),
+          },
+        ]
       : [
-        {
-          key: 'label',
-          label: '类型',
-          options: getLabelOptions(contentType),
-        },
-      ]),
+          {
+            key: 'label',
+            label: '类型',
+            options: getLabelOptions(contentType),
+          },
+        ]),
     {
       key: 'region',
       label: '地区',
@@ -287,6 +322,8 @@ const MultiLevelSelector: React.FC<MultiLevelSelectorProps> = ({
       options: [
         { label: '全部', value: 'all' },
         { label: '2020年代', value: '2020s' },
+        { label: '2027', value: '2027' },
+        { label: '2026', value: '2026' },
         { label: '2025', value: '2025' },
         { label: '2024', value: '2024' },
         { label: '2023', value: '2023' },
@@ -303,18 +340,14 @@ const MultiLevelSelector: React.FC<MultiLevelSelectorProps> = ({
         { label: '更早', value: 'earlier' },
       ],
     },
-    // 只在电视剧和综艺时显示平台选项
-    ...(contentType === 'tv' ||
-      contentType === 'show' ||
-      contentType === 'anime-tv'
-      ? [
-        {
-          key: 'platform',
-          label: '平台',
-          options: getPlatformOptions(contentType),
-        },
-      ]
-      : []),
+    {
+      key: 'platform',
+      label:
+        contentType === 'movie' || contentType === 'anime-movie'
+          ? '平台/厂牌'
+          : '平台',
+      options: getPlatformOptions(contentType),
+    },
     {
       key: 'sort',
       label: '排序',
@@ -394,12 +427,7 @@ const MultiLevelSelector: React.FC<MultiLevelSelectorProps> = ({
 
     // 构建传递给父组件的值，排序传递 value，其他传递 label
     const selectionsForParent: Record<string, string> = {
-      type: 'all',
-      region: 'all',
-      year: 'all',
-      platform: 'all',
-      label: 'all',
-      sort: 'T',
+      ...DEFAULT_SELECTIONS,
     };
 
     Object.entries(newValues).forEach(([key, value]) => {
@@ -460,6 +488,33 @@ const MultiLevelSelector: React.FC<MultiLevelSelectorProps> = ({
     return value === optionValue;
   };
 
+  // 同步父组件传入的筛选值（快捷平台按钮会从外部改写 platform）
+  useEffect(() => {
+    if (!initialValues) {
+      return;
+    }
+
+    const nextValues: Record<string, string> = {};
+    categories.forEach((category) => {
+      const incoming = initialValues[category.key];
+      if (!incoming || incoming === 'all') {
+        nextValues[category.key] = category.key === 'sort' ? 'T' : 'all';
+        return;
+      }
+      if (category.key === 'sort') {
+        nextValues[category.key] = incoming;
+        return;
+      }
+      const option = category.options.find(
+        (item) => item.label === incoming || item.value === incoming
+      );
+      nextValues[category.key] = option?.value || 'all';
+    });
+    setValues(nextValues);
+    // categories 由 contentType 决定，这里用序列化后的初始值避免对象引用抖动
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contentType, initialValuesKey]);
+
   // 监听滚动和窗口大小变化事件
   useEffect(() => {
     const handleScroll = () => {
@@ -516,19 +571,21 @@ const MultiLevelSelector: React.FC<MultiLevelSelectorProps> = ({
           >
             <button
               onClick={() => handleCategoryClick(category.key)}
-              className={`relative z-10 px-1.5 py-0.5 sm:px-2 sm:py-1 md:px-4 md:py-2 text-xs sm:text-sm font-medium rounded-full transition-all duration-200 whitespace-nowrap ${activeCategory === category.key
+              className={`relative z-10 px-1.5 py-0.5 sm:px-2 sm:py-1 md:px-4 md:py-2 text-xs sm:text-sm font-medium rounded-full transition-all duration-200 whitespace-nowrap ${
+                activeCategory === category.key
                   ? isDefaultValue(category.key)
                     ? 'text-gray-900 dark:text-gray-100 cursor-default'
                     : 'text-green-600 dark:text-green-400 cursor-default'
                   : isDefaultValue(category.key)
-                    ? 'text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100 cursor-pointer'
-                    : 'text-green-600 hover:text-green-700 dark:text-green-400 dark:hover:text-green-300 cursor-pointer'
-                }`}
+                  ? 'text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100 cursor-pointer'
+                  : 'text-green-600 hover:text-green-700 dark:text-green-400 dark:hover:text-green-300 cursor-pointer'
+              }`}
             >
               <span>{getDisplayText(category.key)}</span>
               <svg
-                className={`inline-block w-2.5 h-2.5 sm:w-3 sm:h-3 ml-0.5 sm:ml-1 transition-transform duration-200 ${activeCategory === category.key ? 'rotate-180' : ''
-                  }`}
+                className={`inline-block w-2.5 h-2.5 sm:w-3 sm:h-3 ml-0.5 sm:ml-1 transition-transform duration-200 ${
+                  activeCategory === category.key ? 'rotate-180' : ''
+                }`}
                 fill='none'
                 stroke='currentColor'
                 viewBox='0 0 24 24'
@@ -571,10 +628,11 @@ const MultiLevelSelector: React.FC<MultiLevelSelectorProps> = ({
                       onClick={() =>
                         handleOptionSelect(activeCategory, option.value)
                       }
-                      className={`px-2 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm rounded-lg transition-all duration-200 text-left ${isOptionSelected(activeCategory, option.value)
+                      className={`px-2 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm rounded-lg transition-all duration-200 text-left ${
+                        isOptionSelected(activeCategory, option.value)
                           ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 border border-green-200 dark:border-green-700'
                           : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100/80 dark:hover:bg-gray-700/80'
-                        }`}
+                      }`}
                     >
                       {option.label}
                     </button>
