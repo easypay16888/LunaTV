@@ -254,12 +254,63 @@ export function filterKidsTitlesByMediaType(
   });
 }
 
+export type KidsSortBy = 'default' | 'year-desc' | 'year-asc';
+
+export function parseKidsYear(year?: string | number | null): number | null {
+  if (year === undefined || year === null || year === '') {
+    return null;
+  }
+  const match = String(year).match(/(\d{4})/);
+  if (!match) {
+    return null;
+  }
+  const parsed = Number(match[1]);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function sortKidsTitles(
+  titles: KidsTitle[],
+  sortBy: KidsSortBy = 'default'
+): KidsTitle[] {
+  if (!sortBy || sortBy === 'default') {
+    return titles;
+  }
+
+  return titles
+    .map((title, index) => ({
+      title,
+      index,
+      year: parseKidsYear(title.year),
+    }))
+    .sort((left, right) => {
+      const leftMissing = left.year === null;
+      const rightMissing = right.year === null;
+      if (leftMissing && rightMissing) {
+        return left.index - right.index;
+      }
+      if (leftMissing) {
+        return 1;
+      }
+      if (rightMissing) {
+        return -1;
+      }
+      if (left.year !== right.year) {
+        return sortBy === 'year-desc'
+          ? (right.year as number) - (left.year as number)
+          : (left.year as number) - (right.year as number);
+      }
+      return left.index - right.index;
+    })
+    .map((item) => item.title);
+}
+
 export function filterKidsBrowseTitles(
   titles: KidsTitle[],
   options: {
     categoryId?: string;
     mediaType?: 'all' | KidsMediaType;
     query?: string;
+    sortBy?: KidsSortBy;
   }
 ): KidsTitle[] {
   const byCategory = filterKidsTitlesByCategory(
@@ -270,7 +321,8 @@ export function filterKidsBrowseTitles(
     byCategory,
     options.mediaType || 'all'
   );
-  return searchKidsTitles(byMediaType, options.query || '');
+  const searched = searchKidsTitles(byMediaType, options.query || '');
+  return sortKidsTitles(searched, options.sortBy || 'default');
 }
 
 export function isFourDigitPin(pin: string): boolean {
